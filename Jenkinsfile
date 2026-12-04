@@ -32,7 +32,7 @@ pipeline {
                     }
                 }
                 agent {
-                    label "${env.PLATFORM == 'linux' ? 'jenkins' : 'windows'}"
+                    label "${env.PLATFORM == 'windows' ? 'windows' : ''}"
                 }
                 environment {
                     WLP_VERSION = '26.0.0_03'
