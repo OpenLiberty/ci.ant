@@ -23,6 +23,7 @@ pipeline {
                     }
                 }
                 when {
+                    beforeAgent true
                     anyOf {
                         expression { return env.PLATFORM == 'linux' }
                         allOf {
@@ -54,7 +55,8 @@ pipeline {
                                 withEnv(["JAVA_HOME=${jdkHome}", "PATH+JDK=${jdkHome}/bin"]) {
                                     sh 'java -version'
                                     sh 'chmod +x mvnw'
-                                    sh "./mvnw -V verify -Ponline-its -Dinvoker.streamLogs=true -DwlpVersion=${env.WLP_VERSION} -DwlpLicense=${env.WLP_LICENSE} -e -ntp"
+                                    def itProfile = env.PLATFORM == 'windows' ? 'windows-online-its' : 'online-its'
+                                    sh "./mvnw -V verify -P${itProfile} -Dinvoker.streamLogs=true -DwlpVersion=${env.WLP_VERSION} -DwlpLicense=${env.WLP_LICENSE} -e -ntp"
                                 }
                             }
                         }
