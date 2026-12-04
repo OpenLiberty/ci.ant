@@ -39,13 +39,22 @@ pipeline {
                     WLP_LICENSE = 'L-CJVT-WW2FFS'
                 }
                 tools {
-                    jdk "jdk-${env.JAVA_VERSION}"
-                    maven 'maven-3.9.6'
+                    maven 'Maven 3.9.6'
                 }
                 stages {
                     stage('Checkout') {
                         steps {
                             checkout scm
+                        }
+                    }
+                    stage('Set up JDK') {
+                        steps {
+                            script {
+                                def jdkTool = env.PLATFORM == 'linux' ? "jdk${env.JAVA_VERSION}" : "windows-jdk${env.JAVA_VERSION}"
+                                def jdkHome = tool name: jdkTool, type: 'jdk'
+                                env.JAVA_HOME = jdkHome
+                                env.PATH = "${jdkHome}/bin:${env.PATH}"
+                            }
                         }
                     }
                     stage('Build and Test') {
