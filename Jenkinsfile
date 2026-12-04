@@ -38,33 +38,23 @@ pipeline {
                     WLP_VERSION = '26.0.0_03'
                     WLP_LICENSE = 'L-CJVT-WW2FFS'
                 }
-                tools {
-                    maven 'Maven 3.9.6'
-                }
                 stages {
                     stage('Checkout') {
                         steps {
                             checkout scm
                         }
                     }
-                    stage('Set up JDK') {
-                        steps {
-                            script {
-                                def jdkTool = env.PLATFORM == 'linux' ? "jdk${env.JAVA_VERSION}" : "windows-jdk${env.JAVA_VERSION}"
-                                def jdkHome = tool name: jdkTool, type: 'jdk'
-                                env.JAVA_HOME = jdkHome
-                                env.PATH = "${jdkHome}/bin:${env.PATH}"
-                            }
-                        }
-                    }
                     stage('Build and Test') {
                         steps {
                             script {
-                                if (env.PLATFORM == 'linux') {
+                                def jdkTool = env.PLATFORM == 'linux' ? "jdk${env.JAVA_VERSION}" : "windows-jdk${env.JAVA_VERSION}"
+                                def jdkRoot = tool name: jdkTool, type: 'jdk'
+                                def jdkHome = sh(script: "find ${jdkRoot} -maxdepth 2 -name 'java' -path '*/bin/java' | head -1 | sed 's|/bin/java||'", returnStdout: true).trim()
+                                if (!jdkHome) jdkHome = jdkRoot
+                                withEnv(["JAVA_HOME=${jdkHome}", "PATH+JDK=${jdkHome}/bin"]) {
+                                    sh 'java -version'
                                     sh 'chmod +x mvnw'
                                     sh "./mvnw -V verify -Ponline-its -Dinvoker.streamLogs=true -DwlpVersion=${env.WLP_VERSION} -DwlpLicense=${env.WLP_LICENSE} -e -ntp"
-                                } else {
-                                    bat ".\\mvnw.cmd -V verify -Pwindows-online-its -Dinvoker.streamLogs=true -DwlpVersion=${env.WLP_VERSION} -DwlpLicense=${env.WLP_LICENSE} -e -ntp"
                                 }
                             }
                         }
