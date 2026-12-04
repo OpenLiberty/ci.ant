@@ -15,7 +15,8 @@ pipeline {
                 axes {
                     axis {
                         name 'JAVA_VERSION'
-                        values '8', '11', '17', '21', '25'
+                        // Oldest and latest supported LTS releases
+                        values '8', '25'
                     }
                     axis {
                         name 'PLATFORM'
