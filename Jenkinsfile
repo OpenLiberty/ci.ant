@@ -49,15 +49,17 @@ pipeline {
                     stage('Build and Test') {
                         steps {
                             script {
+                                def cell = "${env.PLATFORM} / Java ${env.JAVA_VERSION}"
                                 def jdkTool = env.PLATFORM == 'linux' ? "jdk${env.JAVA_VERSION}" : "windows-jdk${env.JAVA_VERSION}"
                                 def jdkRoot = tool name: jdkTool, type: 'jdk'
-                                def jdkHome = sh(script: "find ${jdkRoot} -maxdepth 2 -name 'java' -path '*/bin/java' | head -1 | sed 's|/bin/java||'", returnStdout: true).trim()
+                                def jdkHome = sh(label: "[${cell}] Locate JDK home", script: "find ${jdkRoot} -maxdepth 2 -name 'java' -path '*/bin/java' | head -1 | sed 's|/bin/java||'", returnStdout: true).trim()
                                 if (!jdkHome) jdkHome = jdkRoot
                                 withEnv(["JAVA_HOME=${jdkHome}", "PATH+JDK=${jdkHome}/bin"]) {
-                                    sh 'java -version'
-                                    sh 'chmod +x mvnw'
+                                    sh(label: "[${cell}] java -version", script: 'java -version')
+                                    sh(label: "[${cell}] chmod +x mvnw", script: 'chmod +x mvnw')
                                     def itProfile = env.PLATFORM == 'windows' ? 'windows-online-its' : 'online-its'
-                                    sh "./mvnw -V verify -P${itProfile} -Dinvoker.streamLogs=true -DwlpVersion=${env.WLP_VERSION} -DwlpLicense=${env.WLP_LICENSE} -e -ntp"
+                                    sh(label: "[${cell}] mvnw verify -P${itProfile} (running...)",
+                                       script: "./mvnw -V verify -P${itProfile} -Dinvoker.streamLogs=true -DwlpVersion=${env.WLP_VERSION} -DwlpLicense=${env.WLP_LICENSE} -e -ntp")
                                 }
                             }
                         }
