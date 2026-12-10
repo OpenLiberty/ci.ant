@@ -1,10 +1,5 @@
 pipeline {
     agent none
-    parameters {
-        booleanParam(name: 'RUN_WINDOWS',
-                     defaultValue: false,
-                     description: 'Run Windows build and tests')
-    }
     options {
         timeout(time: 120, unit: 'MINUTES')
         disableConcurrentBuilds()
@@ -23,18 +18,8 @@ pipeline {
                         values 'linux', 'windows'
                     }
                 }
-                when {
-                    beforeAgent true
-                    anyOf {
-                        expression { return env.PLATFORM == 'linux' }
-                        allOf {
-                            expression { return env.PLATFORM == 'windows' }
-                            expression { return params.RUN_WINDOWS }
-                        }
-                    }
-                }
                 agent {
-                    label "${env.PLATFORM == 'windows' ? 'windows' : ''}"
+                    label "${env.PLATFORM == 'windows' ? 'common-components-windows' : ''}"
                 }
                 environment {
                     WLP_VERSION = '26.0.0_03'
