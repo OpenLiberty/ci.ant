@@ -61,7 +61,7 @@ pipeline {
                             }
                         }
                         post {
-                            always {
+                            unsuccessful {
                                 script {
                                     if (env.PLATFORM == 'linux') {
                                         sh "find . -name 'TEST-*.xml' -path '*/surefire-reports/*' | while read f; do mv \"\$f\" \"\${f%.xml}-linux-java${env.JAVA_VERSION}.xml\"; done || true"
