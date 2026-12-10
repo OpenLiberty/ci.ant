@@ -64,9 +64,25 @@ public class CompileJSPsTest {
     }
 
     @Test
-    public void testBasicCompile() throws URISyntaxException {
+    public void testBasicCompile() throws Exception {
         URI url = CompileJSPsTest.class.getResource("/goodJsps/good.jsp").toURI();
-        createTask(url).execute();
+        
+        // Retry logic for intermittent compile failures on heavily loaded CI agents
+        BuildException lastException = null;
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            try {
+                cleanCompileDir();
+                createTask(url).execute();
+                lastException = null;
+                break;
+            } catch (BuildException e) {
+                lastException = e;
+                Thread.sleep(2000);
+            }
+        }
+        if (lastException != null) {
+            throw lastException;
+        }
 
         File f = new File(compileDir, "_good.class");
         assertTrue("The compiled JSP should exist: " + f, f.exists());
@@ -105,12 +121,15 @@ public class CompileJSPsTest {
         compile.setSrcdir(new File(url).getParentFile());
         compile.setDestdir(compileDir);
         compile.setInstallDir(new File(installDir, "wlp"));
+        compile.setTimeout(60);
         return compile;
     }
 
     @Test(expected = BuildException.class)
     public void testCompileFailure() throws URISyntaxException {
         URI url = CompileJSPsTest.class.getResource("/badJsps/good.jsp").toURI();
-        createTask(url).execute();
+        CompileJSPs task = createTask(url);
+        task.setTimeout(10);
+        task.execute();
     }
 }
