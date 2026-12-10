@@ -39,15 +39,23 @@ pipeline {
                                 def cell = "${env.PLATFORM} / Java ${env.JAVA_VERSION}"
                                 def jdkTool = env.PLATFORM == 'linux' ? "jdk${env.JAVA_VERSION}" : "windows-jdk${env.JAVA_VERSION}"
                                 def jdkRoot = tool name: jdkTool, type: 'jdk'
-                                def jdkHome = sh(label: "[${cell}] Locate JDK home", script: "find ${jdkRoot} -maxdepth 2 -name 'java' -path '*/bin/java' | head -1 | sed 's|/bin/java||'", returnStdout: true).trim()
-                                if (!jdkHome) jdkHome = jdkRoot
-                                withEnv(["JAVA_HOME=${jdkHome}", "PATH+JDK=${jdkHome}/bin"]) {
-                                    sh(label: "[${cell}] java -version", script: 'java -version')
-                                    sh(label: "[${cell}] chmod +x mvnw", script: 'chmod +x mvnw')
+                                def jdkHome = findJdkHome(cell, jdkRoot)
+                                def binSep = isUnix() ? '/' : '\\'
+                                withEnv(["JAVA_HOME=${jdkHome}", "PATH+JDK=${jdkHome}${binSep}bin"]) {
+                                    runShell("[${cell}] java -version", 'java -version')
+                                    if (isUnix()) {
+                                        sh(label: "[${cell}] chmod +x mvnw", script: 'chmod +x mvnw')
+                                    }
                                     def itProfile = env.PLATFORM == 'windows' ? 'windows-online-its' : 'online-its'
+                                    def mvnArgs = "-P${itProfile} -Dinvoker.streamLogs=true -DwlpVersion=${env.WLP_VERSION} -DwlpLicense=${env.WLP_LICENSE} -e -ntp"
                                     withArtifactory {
-                                        sh(label: "[${cell}] mvnw verify -P${itProfile} (running...)",
-                                           script: "./mvnw -V verify -s \"\$LT_ARTIFACTORY_SETTINGS_FILE\" -P${itProfile} -Dinvoker.streamLogs=true -DwlpVersion=${env.WLP_VERSION} -DwlpLicense=${env.WLP_LICENSE} -e -ntp")
+                                        if (isUnix()) {
+                                            sh(label: "[${cell}] mvnw verify -P${itProfile} (running...)",
+                                               script: "./mvnw -V verify -s \"\$LT_ARTIFACTORY_SETTINGS_FILE\" ${mvnArgs}")
+                                        } else {
+                                            bat(label: "[${cell}] mvnw verify -P${itProfile} (running...)",
+                                                script: ".\\mvnw.cmd -V verify -s \"%LT_ARTIFACTORY_SETTINGS_FILE%\" ${mvnArgs}")
+                                        }
                                     }
                                 }
                             }
@@ -62,7 +70,8 @@ pipeline {
                                               testResults: "**/surefire-reports/TEST-*-linux-java${env.JAVA_VERSION}.xml, **/failsafe-reports/TEST-*-linux-java${env.JAVA_VERSION}.xml",
                                               checksName: "Linux / Java ${env.JAVA_VERSION}"
                                     } else {
-                                        bat "for /r . %f in (TEST-*.xml) do ren \"%f\" \"%~nf-windows-java${env.JAVA_VERSION}.xml\""
+                                        // bat steps run as a batch file, so the for variable needs %% (a single % only works interactively)
+                                        bat "for /r . %%f in (TEST-*.xml) do ren \"%%f\" \"%%~nf-windows-java${env.JAVA_VERSION}.xml\""
                                         junit allowEmptyResults: true,
                                               testResults: "**/surefire-reports/TEST-*-windows-java${env.JAVA_VERSION}.xml, **/failsafe-reports/TEST-*-windows-java${env.JAVA_VERSION}.xml",
                                               checksName: "Windows / Java ${env.JAVA_VERSION}"
@@ -75,6 +84,32 @@ pipeline {
             }
         }
     }
+}
+
+// Runs a command with the shell of the agent OS (sh on Linux, bat on Windows).
+def runShell(String label, String script) {
+    if (isUnix()) {
+        sh(label: label, script: script)
+    } else {
+        bat(label: label, script: script)
+    }
+}
+
+// Returns the directory containing bin/java (or bin\java.exe) below the JDK tool root. The Semeru
+// archives unpack into a versioned subfolder, so the tool root itself is not the JAVA_HOME.
+// Falls back to the tool root when nothing is found.
+def findJdkHome(String cell, String jdkRoot) {
+    def found
+    if (isUnix()) {
+        found = sh(label: "[${cell}] Locate JDK home",
+                   script: "find ${jdkRoot} -maxdepth 2 -name 'java' -path '*/bin/java' | head -1 | sed 's|/bin/java||'",
+                   returnStdout: true).trim()
+    } else {
+        found = bat(label: "[${cell}] Locate JDK home",
+                    script: "@powershell -NoProfile -Command \"Get-ChildItem -Path '${jdkRoot}' -Recurse -Depth 2 -Filter java.exe | Where-Object { \$_.Directory.Name -eq 'bin' } | Select-Object -First 1 | ForEach-Object { \$_.Directory.Parent.FullName }\"",
+                    returnStdout: true).trim()
+    }
+    return found ?: jdkRoot
 }
 
 // Runs the body with the Liberty Tools Artifactory mirror settings.xml available as
