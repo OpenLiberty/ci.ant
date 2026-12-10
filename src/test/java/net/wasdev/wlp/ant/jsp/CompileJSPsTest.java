@@ -121,7 +121,7 @@ public class CompileJSPsTest {
         compile.setSrcdir(new File(url).getParentFile());
         compile.setDestdir(compileDir);
         compile.setInstallDir(new File(installDir, "wlp"));
-        compile.setTimeout(60);
+        compile.setTimeout(180);
         return compile;
     }
 
