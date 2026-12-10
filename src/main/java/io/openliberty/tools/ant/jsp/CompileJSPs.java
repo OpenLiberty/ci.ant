@@ -24,12 +24,10 @@ import java.io.IOException;
 import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
-import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -247,11 +245,8 @@ public class CompileJSPs extends Task {
         } else {
             fillFromSource(jsps, srcdir, jspCompileDir);
         }
-        Set<File> javaFiles = new HashSet<>();
 
-        boolean equalDetected = false;
-
-        // Allow timeout seconds to compile the jsps. 
+        // Allow timeout seconds to compile the jsps.
         for (int i = 0; i < timeout; i++) {
             if (jspCompileDir.exists()) {
                 // Look to see if the class file exists yet.
@@ -260,37 +255,16 @@ public class CompileJSPs extends Task {
                     File classFile = it.next();
                     if (classFile.exists()) {
                         it.remove();
-                        equalDetected = false;
-                    }
-                    String classFileName = classFile.getName();
-                    String javaFileName = classFileName.substring(0, classFileName.length() - 6) + ".java";
-                    File javaFile = new File(classFile.getParentFile(), javaFileName);
-                    // If the class file doesn't exist yet look to see if a
-                    // .java file exists which might indicate
-                    // a compile failure and store it away.
-                    if (javaFile.exists()) {
-                        if (javaFiles.add(javaFile)) {
-                            equalDetected = false;
-                        }
-                    } else {
-                        if (javaFiles.remove(javaFile)) {
-                            equalDetected = false;
-                        }
                     }
                 }
             }
-            if (!!!equalDetected) {
-                equalDetected = jsps.size() == javaFiles.size();
-                if (jsps.isEmpty()) {
-                    break;
-                }
-                try {
-                    // Wait for a second for compilation to progress
-                    Thread.sleep(1000);
-                } catch (InterruptedException e) {
-                }
-            } else {
+            if (jsps.isEmpty()) {
                 break;
+            }
+            try {
+                // Wait for a second for compilation to progress
+                Thread.sleep(1000);
+            } catch (InterruptedException e) {
             }
         }
 
@@ -370,6 +344,7 @@ public class CompileJSPs extends Task {
         server.setInstallDir(wlpHome);
         server.setUserDir(usrDir);
         server.setTaskName(getTaskName());
+        server.setTimeout(String.valueOf(timeout * 1000));
         return server;
     }
 
