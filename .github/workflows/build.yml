@@ -3,11 +3,14 @@
 
 name: CI
 
+# Disabled: PR verification now runs in Jenkins (see Jenkinsfile).
+# Triggered manually only; to re-enable, restore the push/pull_request triggers below.
 on:
-  push:
-    branches: '**'
-  pull_request:
-    branches: [ main ]
+  workflow_dispatch:
+  # push:
+  #   branches: '**'
+  # pull_request:
+  #   branches: [ main ]
 
 jobs:
   build:
