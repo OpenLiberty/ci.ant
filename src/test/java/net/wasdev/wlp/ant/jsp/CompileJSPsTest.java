@@ -5,6 +5,7 @@ import static org.junit.Assert.assertTrue;
 import java.io.File;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.nio.file.Files;
 
 import org.apache.tools.ant.BuildException;
 import org.apache.tools.ant.Project;
@@ -21,6 +22,8 @@ public class CompileJSPsTest {
 
     private static final File installDir = new File("target/wlp");
     private File compileDir = new File("target/compiledJSPs");;
+    // Kept after a failed compile so the server logs can be printed for diagnosis.
+    private File serverTmpDir = new File("target/jspServerTmp").getAbsoluteFile();
 
     private static class MyProject extends Project {
 
@@ -47,6 +50,26 @@ public class CompileJSPsTest {
     @After
     public void cleanCompileDir() {
         delete(compileDir);
+        delete(serverTmpDir);
+    }
+
+    private void dumpServerLogs() {
+        File logs = new File(serverTmpDir, "compileJsp/servers/defaultServer/logs");
+        File[] files = logs.listFiles();
+        if (files == null) {
+            System.out.println("DIAG: no server logs found in " + logs.getAbsolutePath());
+            return;
+        }
+        for (File f : files) {
+            if (f.isFile() && f.getName().endsWith(".log")) {
+                try {
+                    System.out.println("DIAG: ===== " + f.getAbsolutePath() + " =====");
+                    System.out.println(new String(Files.readAllBytes(f.toPath()), "UTF-8"));
+                } catch (Exception e) {
+                    System.out.println("DIAG: unable to read " + f + ": " + e);
+                }
+            }
+        }
     }
 
     private static void delete(File f) {
@@ -77,6 +100,7 @@ public class CompileJSPsTest {
                 break;
             } catch (BuildException e) {
                 lastException = e;
+                dumpServerLogs();
                 Thread.sleep(2000);
             }
         }
@@ -121,6 +145,8 @@ public class CompileJSPsTest {
         compile.setSrcdir(new File(url).getParentFile());
         compile.setDestdir(compileDir);
         compile.setInstallDir(new File(installDir, "wlp"));
+        compile.setTempdir(serverTmpDir);
+        compile.setCleanup(false);
         compile.setTimeout(180);
         return compile;
     }

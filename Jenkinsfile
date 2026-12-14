@@ -19,7 +19,12 @@ pipeline {
                     }
                 }
                 agent {
-                    label "${env.PLATFORM == 'windows' ? 'common-components-windows' : ''}"
+                    node {
+                        label "${env.PLATFORM == 'windows' ? 'common-components-windows' : ''}"
+                        // Give each matrix cell its own workspace. Cells that share an agent otherwise get
+                        // an '@2' suffix, and a '@' in the path breaks the JSP compile in CompileJSPsTest.
+                        customWorkspace "ci-ant-${env.JOB_BASE_NAME}-${env.PLATFORM}-java${env.JAVA_VERSION}"
+                    }
                 }
                 environment {
                     WLP_VERSION = '26.0.0_03'
