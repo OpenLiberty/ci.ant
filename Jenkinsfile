@@ -5,6 +5,8 @@ pipeline {
         disableConcurrentBuilds()
     }
     stages {
+        // One cell per PLATFORM x JAVA_VERSION combination (linux/windows x Java 8/25). Each cell runs the
+        // stages below on its own agent, and the build fails if any cell fails.
         stage('PR Verification') {
             matrix {
                 axes {
@@ -33,38 +35,51 @@ pipeline {
                     LT_ARTIFACTORY_PASSWORD = credentials('wasdev.artifactory.password')
                 }
                 stages {
-                    stage('Checkout') {
+                    stage('Checkout source') {
                         steps {
                             checkout scm
                         }
                     }
-                    stage('Build and Test') {
+                    // Resolves the JDK for this cell, stores it in JAVA_HOME for the later stages and prints its version.
+                    stage('Set up JDK') {
                         steps {
                             script {
-                                def cell = "${env.PLATFORM} / Java ${env.JAVA_VERSION}"
+                                def cell = cellName()
                                 def jdkTool = env.PLATFORM == 'linux' ? "jdk${env.JAVA_VERSION}" : "windows-jdk${env.JAVA_VERSION}"
                                 def jdkRoot = tool name: jdkTool, type: 'jdk'
-                                def jdkHome = findJdkHome(cell, jdkRoot)
-                                def binSep = isUnix() ? '/' : '\\'
-                                withEnv(["JAVA_HOME=${jdkHome}", "PATH+JDK=${jdkHome}${binSep}bin"]) {
-                                    runShell("[${cell}] java -version", 'java -version')
-                                    if (isUnix()) {
-                                        sh(label: "[${cell}] chmod +x mvnw", script: 'chmod +x mvnw')
-                                    }
-                                    def itProfile = env.PLATFORM == 'windows' ? 'windows-online-its' : 'online-its'
-                                    def mvnArgs = "-P${itProfile} -Dinvoker.streamLogs=true -DwlpVersion=${env.WLP_VERSION} -DwlpLicense=${env.WLP_LICENSE} -e -ntp"
+                                env.JAVA_HOME = findJdkHome(cell, jdkRoot)
+                                withJdk {
+                                    runShell("[${cell}] Print java -version", 'java -version')
+                                }
+                            }
+                        }
+                    }
+                    // 'mvnw verify' compiles the sources, runs the unit tests (surefire), and then runs the
+                    // integration tests (invoker) against a downloaded Liberty install.
+                    stage('Build, unit tests and integration tests') {
+                        steps {
+                            script {
+                                def cell = cellName()
+                                if (isUnix()) {
+                                    sh(label: "[${cell}] Make mvnw executable", script: 'chmod +x mvnw')
+                                }
+                                def itProfile = env.PLATFORM == 'windows' ? 'windows-online-its' : 'online-its'
+                                def mvnArgs = "-P${itProfile} -Dinvoker.streamLogs=true -DwlpVersion=${env.WLP_VERSION} -DwlpLicense=${env.WLP_LICENSE} -e -ntp"
+                                withJdk {
                                     withArtifactory {
                                         if (isUnix()) {
-                                            sh(label: "[${cell}] mvnw verify -P${itProfile} (running...)",
+                                            sh(label: "[${cell}] Build, unit tests and integration tests (mvnw verify -P${itProfile})",
                                                script: "./mvnw -V verify -s \"\$LT_ARTIFACTORY_SETTINGS_FILE\" ${mvnArgs}")
                                         } else {
-                                            bat(label: "[${cell}] mvnw verify -P${itProfile} (running...)",
+                                            bat(label: "[${cell}] Build, unit tests and integration tests (mvnw verify -P${itProfile})",
                                                 script: ".\\mvnw.cmd -V verify -s \"%LT_ARTIFACTORY_SETTINGS_FILE%\" ${mvnArgs}")
                                         }
                                     }
                                 }
                             }
                         }
+                        // Test results are only published when the build fails. Each report is renamed with the
+                        // cell name first so the four cells do not overwrite each other's results in Jenkins.
                         post {
                             unsuccessful {
                                 script {
@@ -88,6 +103,19 @@ pipeline {
                 }
             }
         }
+    }
+}
+
+// Human-readable name of the current matrix cell, e.g. "windows / Java 25". Used in step labels.
+def cellName() {
+    return "${env.PLATFORM} / Java ${env.JAVA_VERSION}"
+}
+
+// Runs the body with JAVA_HOME (set by the 'Set up JDK' stage) and its bin directory on the PATH.
+def withJdk(Closure body) {
+    def binSep = isUnix() ? '/' : '\\'
+    withEnv(["JAVA_HOME=${env.JAVA_HOME}", "PATH+JDK=${env.JAVA_HOME}${binSep}bin"]) {
+        body()
     }
 }
 
