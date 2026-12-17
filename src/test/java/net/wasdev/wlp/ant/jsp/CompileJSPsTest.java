@@ -152,7 +152,9 @@ public class CompileJSPsTest {
         compile.setInstallDir(new File(installDir, "wlp"));
         compile.setTempdir(serverTmpDir);
         compile.setCleanup(false);
-        compile.setTimeout(180);
+        // The web application can take about 3 minutes to start on the Windows / Java 25 CI agent,
+        // and the JSP compile only begins after that.
+        compile.setTimeout(420);
         return compile;
     }
 
