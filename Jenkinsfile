@@ -9,8 +9,8 @@ pipeline {
         disableConcurrentBuilds()
     }
     environment {
-        WLP_VERSION = '26.0.0_03'
-        WLP_LICENSE = 'L-CJVT-WW2FFS'
+        WLP_VERSION = '26.0.0_09'
+        WLP_LICENSE = 'L-MXXB-HZMMDK'
         LT_ARTIFACTORY_USERNAME = credentials('wasdev.artifactory.username')
         LT_ARTIFACTORY_PASSWORD = credentials('wasdev.artifactory.password')
     }
