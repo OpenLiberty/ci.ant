@@ -136,17 +136,6 @@
             <id>windows-online-its</id>
             <build>
                 <plugins>
-                    <!-- CompileJSPsTest never finishes on Windows with Java 25: the Liberty web application takes
-                         several minutes to start and the JSPs are not compiled. Skipped on Windows for now. -->
-                    <plugin>
-                        <groupId>org.apache.maven.plugins</groupId>
-                        <artifactId>maven-surefire-plugin</artifactId>
-                        <configuration>
-                            <excludes>
-                                <exclude>**/CompileJSPsTest.java</exclude>
-                            </excludes>
-                        </configuration>
-                    </plugin>
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-invoker-plugin</artifactId>
