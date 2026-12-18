@@ -251,7 +251,7 @@ public class CompileJSPs extends Task {
 
         boolean equalDetected = false;
 
-        // Allow timeout seconds to compile the jsps. 
+        // Allow timeout seconds to compile the jsps.
         for (int i = 0; i < timeout; i++) {
             if (jspCompileDir.exists()) {
                 // Look to see if the class file exists yet.
@@ -281,16 +281,14 @@ public class CompileJSPs extends Task {
             }
             if (!!!equalDetected) {
                 equalDetected = jsps.size() == javaFiles.size();
-                if (jsps.isEmpty()) {
-                    break;
-                }
-                try {
-                    // Wait for a second for compilation to progress
-                    Thread.sleep(1000);
-                } catch (InterruptedException e) {
-                }
-            } else {
+            }
+            if (jsps.isEmpty()) {
                 break;
+            }
+            try {
+                // Wait for a second for compilation to progress
+                Thread.sleep(1000);
+            } catch (InterruptedException e) {
             }
         }
 
@@ -370,6 +368,7 @@ public class CompileJSPs extends Task {
         server.setInstallDir(wlpHome);
         server.setUserDir(usrDir);
         server.setTaskName(getTaskName());
+        server.setTimeout(String.valueOf(timeout * 1000));
         return server;
     }
 
